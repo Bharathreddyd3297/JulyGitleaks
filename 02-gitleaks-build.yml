@@ -1,0 +1,61 @@
+# Pipeline 2 - Gitleaks scan -> Build
+# The Build stage only runs if the Gitleaks scan passes.
+
+trigger:
+  branches:
+    include: [ main ]
+
+pool:
+  vmImage: ubuntu-latest
+
+stages:
+- stage: SecretScan
+  displayName: 'Stage 1 - Gitleaks scan'
+  jobs:
+  - job: Scan
+    steps:
+    - checkout: self
+      fetchDepth: 0              # full history, so secrets in old commits are found too
+
+    - script: |
+        cd $(Agent.TempDirectory)
+        curl -sSL -o gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+        tar -xzf gitleaks.tar.gz
+        ./gitleaks version
+      displayName: 'Install gitleaks'
+
+    - script: |
+        $(Agent.TempDirectory)/gitleaks git . \
+          --config .gitleaks.toml \
+          --redact --verbose \
+          --report-format json \
+          --report-path $(Build.ArtifactStagingDirectory)/gitleaks-report.json
+      displayName: 'Run gitleaks scan'
+
+    - task: PublishPipelineArtifact@1
+      displayName: 'Publish gitleaks report'
+      condition: succeededOrFailed()
+      inputs:
+        targetPath: '$(Build.ArtifactStagingDirectory)/gitleaks-report.json'
+        artifact: 'gitleaks-report'
+
+- stage: Build
+  displayName: 'Stage 2 - Build'
+  dependsOn: SecretScan
+  jobs:
+  - job: Build
+    steps:
+    - task: UsePythonVersion@0
+      inputs:
+        versionSpec: '3.12'
+
+    - script: |
+        pip install -r app/requirements.txt
+        python -m py_compile app/app.py app/config.py
+      displayName: 'Install dependencies and compile'
+
+    - task: PublishPipelineArtifact@1
+      displayName: 'Publish app'
+      inputs:
+        targetPath: 'app'
+        artifact: 'app'

@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+gitleaks-report*.json
+# NOTE: .env and deploy/id_rsa are deliberately NOT ignored in the vulnerable baseline.

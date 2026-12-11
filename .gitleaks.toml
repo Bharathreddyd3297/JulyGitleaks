@@ -1,0 +1,17 @@
+# Gitleaks configuration for inventory-api
+# Uses all built-in gitleaks rules, plus custom rules for gaps in this codebase.
+
+title = "inventory-api gitleaks config"
+
+[extend]
+useDefault = true
+
+# Custom rule: password embedded in a database connection string,
+# e.g. postgresql://user:password@host:5432/db
+# The built-in rules do not catch this.
+[[rules]]
+id = "db-connection-string-password"
+description = "Password in a database connection string"
+regex = '''(?i)\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|redis|mssql|sqlserver)://[^:/\s"'@]+:([^@\s"'/]{4,})@[^\s"']+'''
+secretGroup = 1
+keywords = ["postgres", "mysql", "mariadb", "mongodb", "redis", "mssql", "sqlserver"]
