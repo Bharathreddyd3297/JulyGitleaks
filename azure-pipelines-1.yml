@@ -55,7 +55,9 @@ stages:
 
     - script: |
         set -e
-        pip install --timeout 60 --retries 10 -r app/requirements.txt
+        # Packages are stored in the repo (app/wheels), so no stage needs pypi.org.
+        # They also travel inside the 'app' artifact to the Deploy stage.
+        pip install --no-index --find-links app/wheels -r app/requirements.txt
         python -m py_compile app/app.py app/config.py
       displayName: 'Install dependencies and compile'
 
@@ -90,7 +92,8 @@ stages:
     - script: |
         set -e
         cd $(Pipeline.Workspace)/app
-        pip install --timeout 60 --retries 10 -r requirements.txt
+        # Install from app/wheels, which came with the artifact (no internet needed)
+        pip install --no-index --find-links wheels -r requirements.txt
         python app.py &
         sleep 5
         curl -sf http://127.0.0.1:5000/health
